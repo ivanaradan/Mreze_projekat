@@ -1,0 +1,26 @@
+# Visual Studio - privremeni i korisnički fajlovi
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Rezultati prevođenja (build)
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Ll]og/
+
+# NuGet paketi
+packages/
+*.nupkg
+
+# Ostalo
+*.cache
+*.tmp
+*.log
+Thumbs.db
+.DS_Store
