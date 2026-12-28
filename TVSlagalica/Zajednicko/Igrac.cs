@@ -27,5 +27,38 @@ namespace Zajednicko
             Igre = igre;
             Poeni = new double[igre.Length]; // svi poeni su na početku 0
         }
+        // Dodaje poene igraču za određenu igru (npr. "sk")
+        public void DodajPoene(string oznakaIgre, double poeni)
+        {
+            int indeks = Array.IndexOf(Igre, oznakaIgre);
+            if (indeks >= 0)
+            {
+                Poeni[indeks] += poeni;
+            }
+        }
+
+        // Vraća poene koje je igrač osvojio u određenoj igri
+        public double PoeniUIgri(string oznakaIgre)
+        {
+            int indeks = Array.IndexOf(Igre, oznakaIgre);
+            return indeks >= 0 ? Poeni[indeks] : 0;
+        }
+
+        // Zbir poena iz svih igara
+        public double UkupnoPoena()
+        {
+            double zbir = 0;
+            foreach (double p in Poeni)
+            {
+                zbir += p;
+            }
+            return zbir;
+        }
+
+        // Kako se igrač ispisuje na konzoli, npr. "[1] Andrea - 45 poena"
+        public override string ToString()
+        {
+            return $"[{Id}] {Ime} - {UkupnoPoena()} poena";
+        }
     }
 }
