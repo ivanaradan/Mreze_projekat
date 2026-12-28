@@ -1,8 +1,5 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using Zajednicko;
 
 namespace Server
 {
@@ -10,6 +7,10 @@ namespace Server
     {
         static void Main(string[] args)
         {
+            Console.WriteLine("=== SERVER - TV Slagalica ===");
+            Console.WriteLine($"UDP port za prijavu: {Konstante.UdpPortPrijava}");
+            Console.WriteLine($"TCP port za igru: {Konstante.TcpPortIgra}");
+            Console.ReadKey();
         }
     }
 }
