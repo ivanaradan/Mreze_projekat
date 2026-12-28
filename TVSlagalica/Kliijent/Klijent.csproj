@@ -6,8 +6,8 @@
     <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
     <ProjectGuid>{BA2C06B0-0AC4-4962-9A15-D0191DDA02F5}</ProjectGuid>
     <OutputType>Exe</OutputType>
-    <RootNamespace>Kliijent</RootNamespace>
-    <AssemblyName>Kliijent</AssemblyName>
+    <RootNamespace>Klijent</RootNamespace>
+    <AssemblyName>Klijent</AssemblyName>
     <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
@@ -33,9 +33,6 @@
     <WarningLevel>4</WarningLevel>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="ConsoleApp2">
-      <HintPath>..\..\..\..\..\source\repos\ConsoleApp2\ConsoleApp2\obj\Debug\ConsoleApp2.exe</HintPath>
-    </Reference>
     <Reference Include="System" />
     <Reference Include="System.Core" />
     <Reference Include="System.Xml.Linq" />
@@ -51,6 +48,12 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Zajednicko\Zajednicko.csproj">
+      <Project>{8e3c683e-36a3-4538-8a05-6d0fcbda99b5}</Project>
+      <Name>Zajednicko</Name>
+    </ProjectReference>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

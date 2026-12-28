@@ -49,5 +49,11 @@
   <ItemGroup>
     <None Include="App.config" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Zajednicko\Zajednicko.csproj">
+      <Project>{8e3c683e-36a3-4538-8a05-6d0fcbda99b5}</Project>
+      <Name>Zajednicko</Name>
+    </ProjectReference>
+  </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
