@@ -142,5 +142,30 @@ namespace Server
 
             return $"{naMestu} na mestu, {nijeNaMestu} nije na mestu, {nijeDeo} nije deo kombinacije";
         }
+
+        // Igra je gotova kad igrač pogodi ili potroši svih 6 pokušaja
+        public bool IgraZavrsena
+        {
+            get { return Pogodjeno || BrojPokusaja >= MaxPokusaja; }
+        }
+
+        // Poeni zavise od toga iz kog pokušaja je igrač pogodio:
+        // 1. -> 30, 2. -> 25, 3. -> 20, 4. -> 15, 5. i 6. -> 10
+        public int OsvojeniPoeni()
+        {
+            if (!Pogodjeno)
+            {
+                return 0;
+            }
+
+            switch (BrojPokusaja)
+            {
+                case 1: return 30;
+                case 2: return 25;
+                case 3: return 20;
+                case 4: return 15;
+                default: return 10;
+            }
+        }
     }
 }
