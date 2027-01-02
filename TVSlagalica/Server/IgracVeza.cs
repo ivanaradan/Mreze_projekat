@@ -10,6 +10,10 @@ namespace Server
         public Igrac Igrac { get; }
         public Socket Socket { get; }
 
+        // false kad igrač prekine vezu - tada mu više ništa ne šaljemo
+        // i ne čekamo njegove odgovore
+        public bool Aktivna { get; set; } = true;
+
         public IgracVeza(Igrac igrac, Socket socket)
         {
             Igrac = igrac;

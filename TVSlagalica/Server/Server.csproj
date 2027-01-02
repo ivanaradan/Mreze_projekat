@@ -48,6 +48,7 @@
     <Compile Include="KalkulatorIzraza.cs" />
     <Compile Include="MojBroj.cs" />
     <Compile Include="ObradaPrijave.cs" />
+    <Compile Include="Odgovor.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Skocko.cs" />
