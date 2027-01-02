@@ -7,7 +7,7 @@ using Zajednicko;
 
 namespace Server
 {
-    internal class Program
+    internal partial class Program
     {
         static void Main(string[] args)
         {
@@ -37,7 +37,8 @@ namespace Server
             Console.WriteLine();
             Console.WriteLine("Svi igrači su spremni. Kviz počinje!");
 
-            // Sledeći koraci: igre Moj broj, Skočko i Asocijacije
+            // Igranje svih igara redom (TokKviza.cs)
+            IgrajKviz(veze);
 
             Console.WriteLine("Pritisnite bilo koji taster za izlaz...");
             Console.ReadKey();
