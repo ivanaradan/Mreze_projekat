@@ -15,19 +15,65 @@ namespace Klijent
 
             if (!Prijava(out string tcpIp, out int tcpPort, out int mojId))
             {
-                Console.WriteLine("Pritisnite bilo koji taster za izlaz...");
-                Console.ReadKey();
+                Zavrsi();
                 return;
             }
 
             Console.WriteLine($"Prijava uspešna! Vaš ID je {mojId}.");
-            Console.WriteLine($"TCP utičnica servera: {tcpIp}:{tcpPort}");
+            Console.WriteLine($"Povezujem se na TCP utičnicu servera {tcpIp}:{tcpPort}...");
 
-            // Sledeći korak (dan 3): povezivanje na TCP utičnicu servera
+            Socket tcpSocket = PoveziSe(tcpIp, tcpPort, mojId);
+            if (tcpSocket == null)
+            {
+                Zavrsi();
+                return;
+            }
 
+            // Server šalje pozdravnu poruku
+            string pozdrav = Komunikacija.Primi(tcpSocket);
+            if (pozdrav == null || pozdrav.StartsWith("GRESKA|"))
+            {
+                Console.WriteLine("Server je odbio konekciju: " + Tekst(pozdrav));
+                tcpSocket.Close();
+                Zavrsi();
+                return;
+            }
+
+            Console.WriteLine();
+            Console.WriteLine(Tekst(pozdrav));
+
+            PosaljiSpreman(tcpSocket);
+
+            // Čekamo da server javi da kviz počinje (kad su svi igrači spremni)
+            Console.WriteLine("Čekam ostale igrače...");
+            string pocetak = Komunikacija.Primi(tcpSocket);
+            Console.WriteLine(Tekst(pocetak));
+
+            // Sledeći koraci: igre Moj broj, Skočko i Asocijacije
+
+            tcpSocket.Close();
+            Zavrsi();
+        }
+
+        static void Zavrsi()
+        {
             Console.WriteLine("Pritisnite bilo koji taster za izlaz...");
             Console.ReadKey();
         }
+
+        // Iz poruke "TIP|tekst" vraća samo tekst
+        static string Tekst(string poruka)
+        {
+            if (poruka == null)
+            {
+                return "(veza sa serverom je prekinuta)";
+            }
+
+            int crta = poruka.IndexOf('|');
+            return crta >= 0 ? poruka.Substring(crta + 1) : poruka;
+        }
+
+        // ===================== UDP - PRIJAVA =====================
 
         // Šalje poruku PRIJAVA preko UDP-a dok je server ne prihvati.
         // Vraća true i podatke o TCP utičnici ako je prijava uspela.
@@ -82,6 +128,47 @@ namespace Klijent
                     udpSocket.Close();
                     return false;
                 }
+            }
+        }
+
+        // ===================== TCP - TOK KVIZA =====================
+
+        // Povezuje se na TCP utičnicu servera i odmah šalje svoj ID,
+        // da bi server znao koji je igrač na ovoj konekciji
+        static Socket PoveziSe(string ip, int port, int id)
+        {
+            Socket tcpSocket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+
+            try
+            {
+                tcpSocket.Connect(new IPEndPoint(IPAddress.Parse(ip), port));
+            }
+            catch (SocketException)
+            {
+                Console.WriteLine("Ne mogu da se povežem na TCP utičnicu servera.");
+                tcpSocket.Close();
+                return null;
+            }
+
+            Komunikacija.Posalji(tcpSocket, "ID|" + id);
+            return tcpSocket;
+        }
+
+        // Traži od korisnika da upiše SPREMAN i šalje to serveru
+        static void PosaljiSpreman(Socket tcpSocket)
+        {
+            while (true)
+            {
+                Console.Write("Upišite SPREMAN za početak kviza: ");
+                string unos = (Console.ReadLine() ?? "").Trim();
+
+                if (unos.ToUpper() == "SPREMAN")
+                {
+                    Komunikacija.Posalji(tcpSocket, "SPREMAN");
+                    return;
+                }
+
+                Console.WriteLine("Morate upisati SPREMAN.");
             }
         }
     }
