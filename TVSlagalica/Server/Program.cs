@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -130,6 +131,9 @@ namespace Server
             listenSocket.Bind(new IPEndPoint(IPAddress.Any, Konstante.TcpPortIgra));
             listenSocket.Listen(5); // najviše 5 zahteva za konekciju u redu čekanja
 
+            // Neblokirajući režim - Accept se poziva tek kad Select javi da ima zahteva
+            listenSocket.Blocking = false;
+
             Console.WriteLine($"TCP utičnica sluša na portu {Konstante.TcpPortIgra}.");
             return listenSocket;
         }
@@ -145,7 +149,18 @@ namespace Server
 
             while (veze.Count < igraci.Count)
             {
+                // Select čeka najviše 1 s da na listen utičnici stigne zahtev za konekciju.
+                // Posle poziva u listi ostaju samo utičnice na kojima se nešto desilo.
+                List<Socket> checkRead = new List<Socket> { listenSocket };
+                Socket.Select(checkRead, null, null, 1000000);
+
+                if (checkRead.Count == 0)
+                {
+                    continue; // isteklo je 1 s, nema novih konekcija - čekamo dalje
+                }
+
                 Socket klijentSocket = listenSocket.Accept();
+                klijentSocket.Blocking = false; // i utičnica klijenta je neblokirajuća
                 IPEndPoint adresa = klijentSocket.RemoteEndPoint as IPEndPoint;
                 Console.WriteLine($"Nova TCP konekcija: {adresa.Address}:{adresa.Port}");
 
@@ -205,38 +220,49 @@ namespace Server
             }
         }
 
-        // Čeka da svaki igrač pošalje SPREMAN, pa svima javi da kviz počinje
+        // Čeka da svi igrači pošalju SPREMAN, pa svima javi da kviz počinje.
+        // Select prati utičnice SVIH igrača odjednom, pa nije bitno ko se prvi javi.
         static void CekajSpremne(List<IgracVeza> veze)
         {
             Console.WriteLine();
             Console.WriteLine("Čekam da igrači pošalju SPREMAN...");
 
-            foreach (IgracVeza veza in veze)
+            List<IgracVeza> cekamo = new List<IgracVeza>(veze);
+
+            while (cekamo.Count > 0)
             {
-                while (true)
+                List<Socket> checkRead = cekamo.Select(v => v.Socket).ToList();
+                Socket.Select(checkRead, null, null, 1000000);
+
+                if (checkRead.Count == 0)
                 {
-                    string poruka = Komunikacija.Primi(veza.Socket);
+                    continue; // niko se nije javio u poslednjoj sekundi
+                }
+
+                foreach (Socket socket in checkRead)
+                {
+                    IgracVeza veza = cekamo.First(v => v.Socket == socket);
+                    string poruka = Komunikacija.Primi(socket);
 
                     if (poruka == null)
                     {
                         Console.WriteLine($"Igrač {veza.Igrac.Ime} je prekinuo vezu.");
-                        break;
+                        veza.Aktivna = false;
+                        cekamo.Remove(veza);
                     }
-
-                    if (poruka.Trim().ToUpper() == "SPREMAN")
+                    else if (poruka.Trim().ToUpper() == "SPREMAN")
                     {
                         Console.WriteLine($"  -> Igrač {veza.Igrac.Ime} je spreman.");
-                        break;
+                        cekamo.Remove(veza);
                     }
-
-                    Komunikacija.Posalji(veza.Socket, "GRESKA|Pošaljite SPREMAN da biste počeli.");
+                    else
+                    {
+                        Posalji(veza, "GRESKA", "Pošaljite SPREMAN da biste počeli.");
+                    }
                 }
             }
 
-            foreach (IgracVeza veza in veze)
-            {
-                Komunikacija.Posalji(veza.Socket, "POCETAK|Svi igrači su spremni. Kviz počinje!");
-            }
+            PosaljiSvima(veze, "POCETAK", "Svi igrači su spremni. Kviz počinje!");
         }
     }
 }
