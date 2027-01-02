@@ -15,6 +15,12 @@ namespace Server
             Console.WriteLine("=== SERVER - TV Slagalica ===");
 
             int brojIgraca = UnesiBrojIgraca();
+            bool trening = brojIgraca == 1;
+
+            // TCP utičnicu otvaramo PRE prijava. Klijent se poveže odmah posle
+            // UDP prijave, pa utičnica mora već da "sluša" (Listen).
+            Socket tcpListenSocket = OtvoriTcpUticnicu();
+
             List<Igrac> igraci = PrimiPrijave(brojIgraca);
 
             Console.WriteLine();
@@ -24,10 +30,23 @@ namespace Server
                 Console.WriteLine($"  {igrac} | igre: {string.Join(", ", igrac.Igre)}");
             }
 
-            // Sledeći korak (dan 3): TCP konekcija sa igračima
+            List<IgracVeza> veze = PrihvatiKonekcije(tcpListenSocket, igraci);
+            PosaljiPozdrav(veze, trening);
+            CekajSpremne(veze);
+
+            Console.WriteLine();
+            Console.WriteLine("Svi igrači su spremni. Kviz počinje!");
+
+            // Sledeći koraci: igre Moj broj, Skočko i Asocijacije
 
             Console.WriteLine("Pritisnite bilo koji taster za izlaz...");
             Console.ReadKey();
+
+            foreach (IgracVeza veza in veze)
+            {
+                veza.Socket.Close();
+            }
+            tcpListenSocket.Close();
         }
 
         // Pita administratora servera koliko igrača učestvuje
@@ -46,6 +65,8 @@ namespace Server
                 Console.WriteLine("Neispravan unos, pokušajte ponovo.");
             }
         }
+
+        // ===================== UDP - PRIJAVA =====================
 
         // Otvara UDP utičnicu i prima poruke PRIJAVA dok se ne prijavi dovoljno igrača
         static List<Igrac> PrimiPrijave(int brojIgraca)
@@ -96,6 +117,125 @@ namespace Server
             // Svi su se prijavili, UDP utičnica nam više ne treba
             udpSocket.Close();
             return igraci;
+        }
+
+        // ===================== TCP - TOK KVIZA =====================
+
+        // Pravi TCP utičnicu koja čeka konekcije igrača
+        static Socket OtvoriTcpUticnicu()
+        {
+            // TCP utičnica: SocketType.Stream + ProtocolType.Tcp
+            Socket listenSocket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            listenSocket.Bind(new IPEndPoint(IPAddress.Any, Konstante.TcpPortIgra));
+            listenSocket.Listen(5); // najviše 5 zahteva za konekciju u redu čekanja
+
+            Console.WriteLine($"TCP utičnica sluša na portu {Konstante.TcpPortIgra}.");
+            return listenSocket;
+        }
+
+        // Prihvata TCP konekciju od svakog prijavljenog igrača.
+        // Prva poruka koju klijent pošalje je "ID|broj", da bismo znali koji je to igrač.
+        static List<IgracVeza> PrihvatiKonekcije(Socket listenSocket, List<Igrac> igraci)
+        {
+            List<IgracVeza> veze = new List<IgracVeza>();
+
+            Console.WriteLine();
+            Console.WriteLine("Čekam TCP konekcije igrača...");
+
+            while (veze.Count < igraci.Count)
+            {
+                Socket klijentSocket = listenSocket.Accept();
+                IPEndPoint adresa = klijentSocket.RemoteEndPoint as IPEndPoint;
+                Console.WriteLine($"Nova TCP konekcija: {adresa.Address}:{adresa.Port}");
+
+                string prvaPoruka = Komunikacija.Primi(klijentSocket);
+                Igrac igrac = PronadjiIgraca(prvaPoruka, igraci, veze);
+
+                if (igrac == null)
+                {
+                    Console.WriteLine("  -> Nepoznat igrač, konekcija se zatvara.");
+                    Komunikacija.Posalji(klijentSocket, "GRESKA|Niste prijavljeni preko UDP-a.");
+                    klijentSocket.Close();
+                    continue;
+                }
+
+                veze.Add(new IgracVeza(igrac, klijentSocket));
+                Console.WriteLine($"  -> Povezan igrač {igrac.Id}: {igrac.Ime}");
+            }
+
+            return veze;
+        }
+
+        // Iz poruke "ID|1" pronalazi igrača sa tim ID-jem koji još nije povezan
+        static Igrac PronadjiIgraca(string poruka, List<Igrac> igraci, List<IgracVeza> veze)
+        {
+            if (poruka == null || !poruka.StartsWith("ID|"))
+            {
+                return null;
+            }
+
+            if (!int.TryParse(poruka.Substring(3), out int id))
+            {
+                return null;
+            }
+
+            foreach (Igrac igrac in igraci)
+            {
+                if (igrac.Id == id && !veze.Exists(v => v.Igrac.Id == id))
+                {
+                    return igrac;
+                }
+            }
+
+            return null;
+        }
+
+        // Šalje svakom igraču pozdravnu poruku.
+        // Reč "trening" se piše samo kad igra jedan igrač.
+        static void PosaljiPozdrav(List<IgracVeza> veze, bool trening)
+        {
+            foreach (IgracVeza veza in veze)
+            {
+                string pozdrav = trening
+                    ? $"Dobrodošli u trening igru kviza TV Slagalica, današnji takmičar je {veza.Igrac.Ime}"
+                    : $"Dobrodošli u igru kviza TV Slagalica, današnji takmičar je {veza.Igrac.Ime}";
+
+                Komunikacija.Posalji(veza.Socket, "POZDRAV|" + pozdrav);
+            }
+        }
+
+        // Čeka da svaki igrač pošalje SPREMAN, pa svima javi da kviz počinje
+        static void CekajSpremne(List<IgracVeza> veze)
+        {
+            Console.WriteLine();
+            Console.WriteLine("Čekam da igrači pošalju SPREMAN...");
+
+            foreach (IgracVeza veza in veze)
+            {
+                while (true)
+                {
+                    string poruka = Komunikacija.Primi(veza.Socket);
+
+                    if (poruka == null)
+                    {
+                        Console.WriteLine($"Igrač {veza.Igrac.Ime} je prekinuo vezu.");
+                        break;
+                    }
+
+                    if (poruka.Trim().ToUpper() == "SPREMAN")
+                    {
+                        Console.WriteLine($"  -> Igrač {veza.Igrac.Ime} je spreman.");
+                        break;
+                    }
+
+                    Komunikacija.Posalji(veza.Socket, "GRESKA|Pošaljite SPREMAN da biste počeli.");
+                }
+            }
+
+            foreach (IgracVeza veza in veze)
+            {
+                Komunikacija.Posalji(veza.Socket, "POCETAK|Svi igrači su spremni. Kviz počinje!");
+            }
         }
     }
 }
