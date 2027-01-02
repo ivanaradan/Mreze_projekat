@@ -49,7 +49,7 @@ namespace Klijent
             string pocetak = Komunikacija.Primi(tcpSocket);
             Console.WriteLine(Tekst(pocetak));
 
-            // Sledeći koraci: igre Moj broj, Skočko i Asocijacije
+            IgrajKviz(tcpSocket);
 
             tcpSocket.Close();
             Zavrsi();
@@ -152,6 +152,53 @@ namespace Klijent
 
             Komunikacija.Posalji(tcpSocket, "ID|" + id);
             return tcpSocket;
+        }
+
+        // Prima poruke od servera i reaguje na njih dok ne stigne KRAJ.
+        // Klijent ne zna pravila igara - samo ispisuje šta server pošalje
+        // i šalje serveru ono što igrač upiše.
+        static void IgrajKviz(Socket tcpSocket)
+        {
+            while (true)
+            {
+                string poruka = Komunikacija.Primi(tcpSocket);
+                if (poruka == null)
+                {
+                    Console.WriteLine("Veza sa serverom je prekinuta.");
+                    return;
+                }
+
+                // "TIP|tekst" -> tip i tekst
+                int crta = poruka.IndexOf('|');
+                string tip = crta >= 0 ? poruka.Substring(0, crta) : poruka;
+                string tekst = crta >= 0 ? poruka.Substring(crta + 1) : "";
+
+                switch (tip)
+                {
+                    case "INFO":
+                        Console.WriteLine(tekst);
+                        break;
+
+                    case "UNOS":
+                        Console.Write(tekst + " ");
+                        string unos = Console.ReadLine() ?? "";
+                        Komunikacija.Posalji(tcpSocket, unos);
+                        break;
+
+                    case "KRAJ":
+                        Console.WriteLine();
+                        Console.WriteLine(tekst);
+                        return;
+
+                    case "GRESKA":
+                        Console.WriteLine("Greška: " + tekst);
+                        break;
+
+                    default:
+                        Console.WriteLine(tekst);
+                        break;
+                }
+            }
         }
 
         // Traži od korisnika da upiše SPREMAN i šalje to serveru
