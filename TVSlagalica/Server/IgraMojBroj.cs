@@ -20,22 +20,29 @@ namespace Server
                 $"Ponuđeni brojevi: {zadatak.PonudjeniBrojevi}\n" +
                 "Dozvoljeno je + - * / i zagrade. Deljenje mora biti bez ostatka.");
 
-            foreach (IgracVeza veza in veze)
+            // Svi igrači odgovaraju ISTOVREMENO (Select), odgovori stižu redom kojim su poslati
+            List<Odgovor> odgovori = PrikupiOdgovore(veze, "Unesite izraz:");
+
+            foreach (Odgovor odgovor in odgovori)
             {
+                if (odgovor.PrekinutaVeza)
+                {
+                    continue;
+                }
+
                 // Svaki igrač ima svoj objekat (čuva njegov izraz), ali sa istim brojevima
                 MojBroj igra = new MojBroj(zadatak.TrazeniBroj, zadatak.PonudjeniBrojevi);
 
-                string izraz = TraziOdgovor(veza, "Unesite izraz:");
-                if (izraz == null)
-                {
-                    continue; // igrač je prekinuo vezu
-                }
+                int poeni = igra.ProveriIzraz(odgovor.Tekst, out string poruka);
+                odgovor.Veza.Igrac.DodajPoene(Konstante.MojBroj, poeni);
 
-                int poeni = igra.ProveriIzraz(izraz, out string poruka);
-                veza.Igrac.DodajPoene(Konstante.MojBroj, poeni);
+                Console.WriteLine($"  -> {odgovor.Veza.Igrac.Ime} ({odgovor.Redosled}. po redu): {poruka}");
+                Posalji(odgovor.Veza, "INFO", poruka);
+            }
 
-                Console.WriteLine($"  -> {poruka}");
-                Posalji(veza, "INFO", poruka);
+            if (veze.Count > 1 && odgovori.Count > 0)
+            {
+                PosaljiSvima(veze, "INFO", $"Prvi je odgovorio: {odgovori[0].Veza.Igrac.Ime}");
             }
         }
     }
