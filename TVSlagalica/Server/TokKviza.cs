@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Sockets;
 using Zajednicko;
 
 namespace Server
@@ -109,10 +110,23 @@ namespace Server
             }
         }
 
-        // Šalje poruku TIP|tekst jednom igraču
+        // Šalje poruku TIP|tekst jednom igraču (ako je još povezan)
         static void Posalji(IgracVeza veza, string tip, string tekst)
         {
-            Komunikacija.Posalji(veza.Socket, tip + "|" + tekst);
+            if (!veza.Aktivna)
+            {
+                return;
+            }
+
+            try
+            {
+                Komunikacija.Posalji(veza.Socket, tip + "|" + tekst);
+            }
+            catch (SocketException)
+            {
+                Console.WriteLine($"Ne mogu da pošaljem poruku igraču {veza.Igrac.Ime} - veza je prekinuta.");
+                veza.Aktivna = false;
+            }
         }
 
         // Šalje istu poruku svim igračima
@@ -141,6 +155,78 @@ namespace Server
             }
 
             return odgovor;
+        }
+
+        // Šalje pitanje SVIM igračima odjednom i prikuplja njihove odgovore.
+        // Socket.Select prati utičnice svih igrača istovremeno, pa server prima
+        // odgovor od onog ko se PRVI javi - ne čeka igrače jednog po jednog.
+        // Za svaki odgovor pamti se vreme i redosled (ko je bio prvi).
+        static List<Odgovor> PrikupiOdgovore(List<IgracVeza> veze, string pitanje)
+        {
+            List<IgracVeza> cekamo = veze.Where(v => v.Aktivna).ToList();
+            List<Odgovor> odgovori = new List<Odgovor>();
+
+            PosaljiSvima(cekamo, "UNOS", pitanje);
+            DateTime vremePitanja = DateTime.Now;
+
+            while (cekamo.Count > 0)
+            {
+                // Liste za Select: utičnice igrača koji još nisu odgovorili
+                List<Socket> checkRead = cekamo.Select(v => v.Socket).ToList();
+                List<Socket> checkError = cekamo.Select(v => v.Socket).ToList();
+
+                // Čekamo najviše 1 s. Posle poziva u listama ostaju samo utičnice
+                // na kojima se nešto desilo (stigla poruka ili greška).
+                Socket.Select(checkRead, null, checkError, 1000000);
+
+                if (checkRead.Count == 0 && checkError.Count == 0)
+                {
+                    continue; // isteklo je 1 s, niko nije odgovorio - čekamo dalje
+                }
+
+                // Greška na utičnici = igrač je ispao
+                foreach (Socket socket in checkError)
+                {
+                    IgracVeza veza = cekamo.FirstOrDefault(v => v.Socket == socket);
+                    if (veza == null)
+                    {
+                        continue;
+                    }
+
+                    Console.WriteLine($"Greška na vezi sa igračem {veza.Igrac.Ime}.");
+                    veza.Aktivna = false;
+                    odgovori.Add(new Odgovor(veza, null, DateTime.Now - vremePitanja, odgovori.Count + 1));
+                    cekamo.Remove(veza);
+                }
+
+                // Stigla je poruka
+                foreach (Socket socket in checkRead)
+                {
+                    IgracVeza veza = cekamo.FirstOrDefault(v => v.Socket == socket);
+                    if (veza == null)
+                    {
+                        continue;
+                    }
+
+                    string tekst = Komunikacija.Primi(socket);
+                    TimeSpan vreme = DateTime.Now - vremePitanja;
+
+                    if (tekst == null)
+                    {
+                        Console.WriteLine($"Igrač {veza.Igrac.Ime} je prekinuo vezu.");
+                        veza.Aktivna = false;
+                    }
+                    else
+                    {
+                        Console.WriteLine($"  {veza.Igrac.Ime} (posle {vreme.TotalSeconds:0.0} s): {tekst}");
+                    }
+
+                    odgovori.Add(new Odgovor(veza, tekst, vreme, odgovori.Count + 1));
+                    cekamo.Remove(veza);
+                }
+            }
+
+            return odgovori;
         }
     }
 }
