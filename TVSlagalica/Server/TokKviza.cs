@@ -33,6 +33,10 @@ namespace Server
 
                 switch (igra)
                 {
+                    case Konstante.MojBroj:
+                        IgrajMojBroj(veze);
+                        break;
+
                     default:
                         PosaljiSvima(veze, "INFO", $"Igra {NazivIgre(igra)} još nije napravljena.");
                         break;

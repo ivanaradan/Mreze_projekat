@@ -44,6 +44,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="IgracVeza.cs" />
+    <Compile Include="IgraMojBroj.cs" />
     <Compile Include="KalkulatorIzraza.cs" />
     <Compile Include="MojBroj.cs" />
     <Compile Include="ObradaPrijave.cs" />
